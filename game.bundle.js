@@ -1105,23 +1105,16 @@ window.addEventListener("keydown",function(e){if(e.key==="Escape")try{parent.pos
       }
     }
 
-    ringFx.push({ x: rg.tx, y: rg.ty, t: 0, life: 0.4, kind: 'miss' });
     stats.misses++;
     missStreak++;
-    var missLabel = '空圈！-1 圈';
     if (combo > 0) combo = 0;
     if (missStreak >= R.missStreakNeed) {
       missStreak = 0;
       if (R.missPenalty > 0) {
         time = Math.max(0, time - R.missPenalty);
-        missLabel += ' · 连空 -' + R.missPenalty + ' 秒';
         sfx.penalty();
       }
-    } else if (R.missStreakNeed > 1 && combo <= 0) {
-      missLabel += ' · 连空 ' + missStreak + '/' + R.missStreakNeed;
     }
-    addFloater(rg.tx, rg.ty - 50 * ui, missLabel, '#ffb3b3', true);
-    shakeT = 0.18;
     sfx.miss();
   }
 
