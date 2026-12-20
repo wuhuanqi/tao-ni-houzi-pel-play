@@ -1,0 +1,2 @@
+User-agent: *
+Disallow: /tao-ni-houzi-pel-play/cp/

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; media-src data: blob:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'self' https://testingcf.jsdelivr.net https://gcore.jsdelivr.net https://cdn.jsdelivr.net; connect-src 'none'; form-action 'none'">
+<title>套你猴子！PEL应援Q版摊 · CP同人版</title>
+<style>html,body{margin:0;width:100%;height:100%;height:100dvh;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none;outline:none;-webkit-tap-highlight-color:transparent}</style></head><body><div id="boot-note" style="position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;background:#ffe7f1;color:#b54b72;font:700 22px -apple-system,BlinkMacSystemFont,PingFang SC,sans-serif;">套你猴子！CP同人版正在摆摊…</div>
+<canvas id="game" tabindex="0"></canvas>
+
+<script>
+(function(){
+  var urls = [
+    'https://testingcf.jsdelivr.net/gh/wuhuanqi/tao-ni-houzi-pel-play@ae7bd64f44ccf588f01a99a42bdb7e45395b9f21/cp/game.bundle.js?v=fa3ea7860417',
+    'https://gcore.jsdelivr.net/gh/wuhuanqi/tao-ni-houzi-pel-play@ae7bd64f44ccf588f01a99a42bdb7e45395b9f21/cp/game.bundle.js?v=fa3ea7860417',
+    'https://cdn.jsdelivr.net/gh/wuhuanqi/tao-ni-houzi-pel-play@ae7bd64f44ccf588f01a99a42bdb7e45395b9f21/cp/game.bundle.js?v=fa3ea7860417'
+  ];
+  var idx = 0;
+  function done() { var n = document.getElementById('boot-note'); if (n) n.remove(); }
+  function local() {
+    if (window.__pelBooted) return;
+    var f = document.createElement('script');
+    f.src = 'game.bundle.js?v=fa3ea7860417';
+    f.onload = done;
+    document.body.appendChild(f);
+  }
+  function next() {
+    if (window.__pelBooted) return;
+    if (idx >= urls.length) { local(); return; }
+    var s = document.createElement('script');
+    s.src = urls[idx++];
+    s.onload = done;
+    s.onerror = next;
+    document.body.appendChild(s);
+  }
+  next();
+})();
+</script>
+</body></html>
