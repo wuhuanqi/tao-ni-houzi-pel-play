@@ -9,15 +9,16 @@
 <script>
 (function(){
   var urls = [
-    'https://testingcf.jsdelivr.net/gh/wuhuanqi/tao-ni-houzi-pel-play@9b16f8c222e057cd27178f3cda73fc6fe6e85794/game.bundle.js?v=9261384c1b14',
-    'https://gcore.jsdelivr.net/gh/wuhuanqi/tao-ni-houzi-pel-play@9b16f8c222e057cd27178f3cda73fc6fe6e85794/game.bundle.js?v=9261384c1b14'
+    'https://testingcf.jsdelivr.net/gh/wuhuanqi/tao-ni-houzi-pel-play@c9b9b7d7dd8d51631578b2012f837f4bd160017f/game.bundle.js?v=95ccf70df794',
+    'https://gcore.jsdelivr.net/gh/wuhuanqi/tao-ni-houzi-pel-play@c9b9b7d7dd8d51631578b2012f837f4bd160017f/game.bundle.js?v=95ccf70df794',
+    'https://cdn.jsdelivr.net/gh/wuhuanqi/tao-ni-houzi-pel-play@c9b9b7d7dd8d51631578b2012f837f4bd160017f/game.bundle.js?v=95ccf70df794'
   ];
   var idx = 0;
   function done() { var n = document.getElementById('boot-note'); if (n) n.remove(); }
   function local() {
     if (window.__pelBooted) return;
     var f = document.createElement('script');
-    f.src = 'game.bundle.js?v=9261384c1b14';
+    f.src = 'game.bundle.js?v=95ccf70df794';
     f.onload = done;
     document.body.appendChild(f);
   }
