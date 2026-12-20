@@ -120,31 +120,8 @@ window.addEventListener("keydown",function(e){if(e.key==="Escape")try{parent.pos
       label: '魏无羡', color: '#e85c5c', particle: '#ffc7c7', speed: 175
     }
   };
-  // CP 彩蛋：纯稚用原来的公主抱名场面；3C / 3伞触发 CP 卡，3C 另触发《会不会》。
-  var CP_PAIRS = {
-    threeC: {
-      id: 'threeC', label: '3C', names: '33 × 诚C', a: 'svan', b: 'chengc',
-      color: '#7aa7ff', particle: '#c8d8ff', line: '「这份爱会不会…」', caption: '3C CP卡 +《会不会》彩蛋',
-      song: true
-    },
-    threeSan: {
-      id: 'threeSan', label: '3伞', names: '33 × 伞兵', a: 'svan', b: 'sanbing',
-      color: '#ffb347', particle: '#ffe0a0', line: '「神了神了神了，兄弟们！」', caption: '3伞 CP卡',
-      voiceKind: 'sanbing', voiceIdx: 0
-    },
-    huazhi: {
-      id: 'huazhi', label: '花稚', names: '花花 × 青稚', a: 'huahua', b: 'qingzhi',
-      color: '#5fb7a3', particle: '#c8f4df', line: '「输给稚神不丢人。」', caption: '花稚 CP卡 · 青花瓷'
-    },
-    threeChun: {
-      id: 'threeChun', label: '3纯', names: '33 × 白小纯', a: 'svan', b: 'baixiaochun',
-      color: '#9a7bff', particle: '#e1d6ff', line: '「含33量约八成。」', caption: '3纯 CP卡'
-    },
-    sanzhi: {
-      id: 'sanzhi', label: '伞稚', names: '伞兵 × 青稚', a: 'sanbing', b: 'qingzhi',
-      color: '#f0a35a', particle: '#ffe1b8', line: '「从今天起，我叫詹姆斯伞。」', caption: '伞稚 CP卡'
-    }
-  };
+  // 公开版不配对真人选手；只保留个人应援与全员大满贯。
+  var CP_PAIRS = {};
   function specialInfo(kind) { return SPECIALS[kind] || null; }
   function freshCaught() {
     var out = {};
@@ -229,7 +206,7 @@ window.addEventListener("keydown",function(e){if(e.key==="Escape")try{parent.pos
   var combo = 0;
   var best = loadBest();
   var newBest = false;
-  var stats = { throws: 0, hits: 0, bananas: 0, misses: 0, doubles: 0, duo: false, maxCombo: 0, threeC: false, threeSan: false, huazhi: false, threeChun: false, sanzhi: false };
+  var stats = { throws: 0, hits: 0, bananas: 0, misses: 0, doubles: 0, grandSlam: false, duo: false, maxCombo: 0, threeC: false, threeSan: false, huazhi: false, threeChun: false, sanzhi: false };
   var caught = freshCaught();
   var duoShown = false;
   var duoPending = 0;
@@ -949,7 +926,7 @@ window.addEventListener("keydown",function(e){if(e.key==="Escape")try{parent.pos
     score = 0;
     ringsLeft = Math.min(R.ringMax, R.ringStart);
     combo = 0;
-    stats = { throws: 0, hits: 0, bananas: 0, misses: 0, doubles: 0, duo: false, maxCombo: 0, threeC: false, threeSan: false, huazhi: false, threeChun: false, sanzhi: false };
+    stats = { throws: 0, hits: 0, bananas: 0, misses: 0, doubles: 0, grandSlam: false, duo: false, maxCombo: 0, threeC: false, threeSan: false, huazhi: false, threeChun: false, sanzhi: false };
     showCard = false;
     caught = freshCaught();
     momentShown = {};
@@ -1146,10 +1123,9 @@ window.addEventListener("keydown",function(e){if(e.key==="Escape")try{parent.pos
     caught[e.kind] = true;
     pendingSpecials.push({ kind: e.kind, lane: e.lane, side: e.side, t: R.specialRespawn });
 
-    // 卡面反应语音：青稚「神图有了」、33「妈妈们三宝来了」、司马光「叮咚鸡」直接跟着套中发生。
-    // 白小纯「我来抱你」留给纯稚CP，伞兵「神了神了」留给3伞CP，33《会不会》留给3C彩蛋。
+    // 个人应援语音：青稚「神图有了」、33「妈妈们三宝来了」、司马光「叮咚鸡」、伞兵「神了神了」。
     var hasVoice = !!VOICE_LINES[e.kind];
-    var catchVoice = hasVoice && (e.kind === 'qingzhi' || e.kind === 'svan' || e.kind === 'simaguang');
+    var catchVoice = hasVoice && (e.kind === 'qingzhi' || e.kind === 'svan' || e.kind === 'simaguang' || e.kind === 'sanbing');
     if (catchVoice && sukVoiceOn) {
       var line = nextLine(e.kind);
       queueVoice({
@@ -1163,10 +1139,7 @@ window.addEventListener("keydown",function(e){if(e.key==="Escape")try{parent.pos
     bark();
     sfx.card();
 
-    if (e.kind === 'qingzhi' || e.kind === 'baixiaochun') checkDuo();
-    checkCPs();
-
-    // 名场面只给司马光/伞兵；33 的《会不会》完整副歌留给3C彩蛋。
+    // 名场面只给司马光/伞兵。
     var firstMoment = !momentShown[e.kind];
     if (info && info.momentType && firstMoment && eventT <= 0 && duoPending <= 0 && cpPending.length === 0) {
       momentShown[e.kind] = true;
@@ -1177,6 +1150,12 @@ window.addEventListener("keydown",function(e){if(e.key==="Escape")try{parent.pos
       addFloater(e.x, e.y - monkeySize * 1.45, info.caption, '#fff3c4');
     }
     addParticles(e.x, e.y, info.particle, 8);
+    if (!stats.grandSlam && caughtCount() >= SPECIAL_ORDER.length) {
+      stats.grandSlam = true;
+      score += 30;
+      addFloater(world.w / 2, world.h * 0.32, '+30 全员应援大满贯！', '#fff3c4');
+      sfx.dance();
+    }
     sfx.moment(e.kind);
   }
 
@@ -2264,9 +2243,7 @@ window.addEventListener("keydown",function(e){if(e.key==="Escape")try{parent.pos
     txt('圈  ' + ringsLeft, world.w / 2, barY + 80 * ui, 27 * ui, 'bold',
       ringsLeft <= 5 ? NB.hot : NB.ink, 'center');
 
-    // 小卡收集进度 + CP 进度（十张卡不挤成十个 badge）。
-    var cpCount = cpCountNow();
-    var countLabel = 'Q版 ' + caughtCount() + '/' + SPECIAL_ORDER.length + ' · CP ' + cpCount + '/6';
+    var countLabel = 'Q版 ' + caughtCount() + '/' + SPECIAL_ORDER.length;
     setFont(20 * ui, 'bold');
     var countW = Math.min(world.w - 48 * ui, ctx.measureText(countLabel).width + 54 * ui);
     roundRectPath(barX + 4 * ui, barY + barH + 12 * ui + 4 * ui, countW, 36 * ui, 10 * ui);
@@ -2471,7 +2448,7 @@ window.addEventListener("keydown",function(e){if(e.key==="Escape")try{parent.pos
     drawCuteStar(-signW / 2 + 34 * ui, -signH / 2 + 32 * ui, 10 * ui, NB.yellow);
     drawCuteStar(signW / 2 - 34 * ui, signH / 2 - 32 * ui, 9 * ui, NB.violet);
     ctx.restore();
-    textFit('套中Q版立牌 · 收下小卡 · 6组CP彩蛋', cx, h * 0.272, 22 * ui, w * 0.88, 'bold', NB.ink, 'center');
+    textFit('套中Q版立牌 · 收下小卡 · 全员应援大满贯', cx, h * 0.272, 22 * ui, w * 0.88, 'bold', NB.ink, 'center');
 
     // Prize stage: ten PEL FRIENDS plush dolls, names above their heads.
     var px = w * 0.05, py = h * 0.282, pw = w * 0.90, ph = h * 0.335;
@@ -2507,7 +2484,7 @@ window.addEventListener("keydown",function(e){if(e.key==="Escape")try{parent.pos
     textFit(ringLine, cx, h * 0.73, 19 * ui, w * 0.84, 'bold', '#9c4c6b', 'center', '#fff8ee', 4 * ui);
     textFit(ruleLine, cx, h * 0.76, 19 * ui, w * 0.84, 'bold', '#9c4c6b', 'center', '#fff8ee', 4 * ui);
     txt('最高分  ' + best, cx, h * 0.80, 20 * ui, 'bold', '#a35b6e', 'center', '#fff8ee', 4 * ui);
-    var voiceStatus = !sukVoiceOn ? '音效模式 · 3C《会不会》为自动彩蛋 · V 开语音' :
+    var voiceStatus = !sukVoiceOn ? '音效模式 · V 开语音' :
       ('语音图鉴  ' + voiceCount() + '/' + VOICE_TOTAL + '  ·  ' +
         (voicesReadyCount() >= VOICE_TOTAL ? '语音已就绪' : '语音加载中…'));
     txt(voiceStatus, cx, h * 0.83, 18 * ui, 'bold', '#a35b6e', 'center', '#fff8ee', 4 * ui);
@@ -2561,15 +2538,6 @@ window.addEventListener("keydown",function(e){if(e.key==="Escape")try{parent.pos
       drawFaceCard(kind, x, y, cardSize, sp.label, sp.color, { dim: !caught[kind], alpha: caught[kind] ? 1 : 0.92 });
     }
 
-    // CP 彩蛋进度（纯稚 / 3C / 3伞 / 花稚 / 3纯 / 伞稚）。
-    var cpLineTop = 'CP卡  ' + (stats.duo ? '纯稚✓' : '纯稚○') + '  ' + (stats.threeC ? '3C✓' : '3C○') + '  ' + (stats.threeSan ? '3伞✓' : '3伞○');
-    var cpLineBottom = (stats.huazhi ? '花稚✓' : '花稚○') + '  ' + (stats.threeChun ? '3纯✓' : '3纯○') + '  ' + (stats.sanzhi ? '伞稚✓' : '伞稚○');
-    var cpAny = cpCountNow() > 0;
-    textFit(cpLineTop, cx, h * 0.592, 23 * ui, w - 100 * ui, 'bold',
-      cpAny ? NB.hot : NB.muted, 'center', NB.cream, 4 * ui);
-    textFit(cpLineBottom, cx, h * 0.620, 23 * ui, w - 100 * ui, 'bold',
-      cpAny ? NB.hot : NB.muted, 'center', NB.cream, 4 * ui);
-
     var vc = voiceCount();
     var statLine = '套中Q版 ' + stats.hits + ' 次 · 空圈 ' + stats.misses + ' 次 · 最高连击 ' + (stats.maxCombo || 0) +
       (stats.doubles ? ' · 一箭双雕 ' + stats.doubles + ' 次' : '');
@@ -2577,7 +2545,7 @@ window.addEventListener("keydown",function(e){if(e.key==="Escape")try{parent.pos
     if (sukVoiceOn) {
       txt('语音图鉴  ' + vc + '/' + VOICE_TOTAL, cx, h * 0.710, 20 * ui, 'bold', NB.muted, 'center', NB.cream, 4 * ui);
     } else {
-      txt('音效模式 · 3C《会不会》为自动彩蛋', cx, h * 0.710, 20 * ui, 'bold', NB.muted, 'center', NB.cream, 4 * ui);
+      txt('音效模式 · 按 V 开语音', cx, h * 0.710, 20 * ui, 'bold', NB.muted, 'center', NB.cream, 4 * ui);
     }
 
     var sr = endShareRect();
@@ -2758,10 +2726,6 @@ window.addEventListener("keydown",function(e){if(e.key==="Escape")try{parent.pos
     var fullSet = mc >= SPECIAL_ORDER.length;
     cardFit(g, fullSet ? '小卡册大满贯！' : ('本局小卡册  ' + mc + '/' + SPECIAL_ORDER.length), 78, 580, 24, 360,
       'bold', fullSet ? '#d84a79' : '#3a2016', 'left');
-    var cpCountCard = cpCountNow();
-    cardFit(g, 'CP ' + cpCountCard + '/6', 642, 580, 20, 200,
-      'bold', cpCountCard ? '#d84a79' : '#8a6a58', 'right');
-
     var colW = 620 / 5;
     for (var i = 0; i < SPECIAL_ORDER.length; i++) {
       var kind = SPECIAL_ORDER[i];
@@ -2781,8 +2745,8 @@ window.addEventListener("keydown",function(e){if(e.key==="Escape")try{parent.pos
     g.strokeStyle = '#2b1b12';
     g.lineWidth = 6;
     g.stroke();
-    var bubbleLine = stats.threeC ? '「这份爱会不会…」' : (stats.duo ? '「我来抱你。」' : '「我套你猴子！」');
-    g.strokeStyle = stats.threeC ? '#7aa7ff' : (stats.duo ? '#ff7fa4' : '#ffd447');
+    var bubbleLine = '「我套你猴子！」';
+    g.strokeStyle = '#ffd447';
     g.lineWidth = 3;
     cardRound(g, 158, 808, 404, 40, 20);
     g.stroke();
@@ -2866,15 +2830,7 @@ window.addEventListener("keydown",function(e){if(e.key==="Escape")try{parent.pos
       share.addEventListener('click', function () {
         var mc = caughtCount();
         var text = '我在《套你猴子！》拿了 ' + score + ' 分，收到 ' + mc + '/' + SPECIAL_ORDER.length + ' 张PEL FRIENDS小卡';
-        var cpText = [];
-        if (stats.duo) cpText.push('纯稚');
-        if (stats.threeC) cpText.push('3C《会不会》');
-        if (stats.threeSan) cpText.push('3伞');
-        if (stats.huazhi) cpText.push('花稚');
-        if (stats.threeChun) cpText.push('3纯');
-        if (stats.sanzhi) cpText.push('伞稚');
-        if (cpText.length) text += '，还触发了 ' + cpText.join(' / ') + ' CP卡！';
-        else text += '，来挑战我！';
+        text += '，来挑战我！';
         var file = null;
         if (blob) {
           try { file = new File([blob], '套你猴子-战绩-' + score + '.png', { type: 'image/png' }); } catch (e) { file = null; }
