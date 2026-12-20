@@ -210,10 +210,10 @@
   function aimMinX() { return world.w * 0.10; }
   function aimMaxX() { return world.w * 0.90; }
   function aimMinY() { return lanes[0] - 90; }
-  function aimMaxY() { return lanes[2] + 80; }
+  function aimMaxY() { return lanes[lanes.length - 1] + 80; }
   // 远端小、近端大：让三条“行”看起来是铺在地上的纵深，而不是三层货架。
   function depthScale(y) {
-    var t = (y - lanes[0]) / Math.max(1, lanes[2] - lanes[0]);
+    var t = (y - lanes[0]) / Math.max(1, lanes[lanes.length - 1] - lanes[0]);
     return 0.78 + 0.24 * clamp(t, 0, 1);
   }
   function entitySize(e) {
@@ -725,10 +725,10 @@
   }
 
   function computeLayout() {
-    lanes = [world.h * 0.34, world.h * 0.48, world.h * 0.62];
+    lanes = [world.h * 0.30, world.h * 0.39, world.h * 0.48, world.h * 0.57, world.h * 0.66];
     heroSize = clamp(world.h * 0.13, 150, 220);
     // Sized by width so four top-lane bodies can pass without jamming.
-    monkeySize = clamp(world.w * 0.14, 80, 120);
+    monkeySize = clamp(world.w * 0.09, 64, 100);
     specialSize = monkeySize * 1.12;
     bananaSize = monkeySize * 0.62;
     heroY = world.h * 0.85;
@@ -781,18 +781,31 @@
   }
 
   function pickLane() {
-    var counts = [0, 0, 0];
+    var counts = [];
+    for (var z = 0; z < lanes.length; z++) counts.push(0);
     var i;
     for (i = 0; i < enemies.length; i++) counts[enemies[i].lane]++;
-    var min = Math.min(counts[0], counts[1], counts[2]);
+    var min = Math.min.apply(null, counts);
     var opts = [];
-    for (i = 0; i < 3; i++) if (counts[i] === min) opts.push(i);
+    for (i = 0; i < counts.length; i++) if (counts[i] === min) opts.push(i);
     return opts[Math.floor(rand(0, opts.length))];
   }
 
   function enemyHalfW(kind, lane) {
     var baseKind = kind === 'normal' ? monkeySize : specialSize;
     return baseKind * depthScale(lanes[lane]) * (kind === 'normal' ? 1 : 1.32) * 0.5;
+  }
+
+  // Five rows, two half-lane pitches each. A left/right pair owns disjoint
+  // halves, so they can glide the full time without ever jittering against
+  // each other (the first fixed-grid try only let them twitch in place).
+  function enemyZone(kind, lane, side) {
+    var hw = enemyHalfW(kind, lane);
+    var cx = (laneMinX() + laneMaxX()) / 2;
+    var gap = 12 * ui;
+    if (side < 0) return { lo: laneMinX() + hw, hi: cx - hw - gap * 0.5 };
+    if (side > 0) return { lo: cx + hw + gap * 0.5, hi: laneMaxX() - hw };
+    return { lo: laneMinX() + hw, hi: laneMaxX() - hw };
   }
 
   function findFreeX(kind, lane) {
@@ -813,28 +826,33 @@
     return null;
   }
 
-  function spawnMonkey(kind, lane, x) {
+  function spawnMonkey(kind, lane, x, side) {
     if (kind !== 'normal' && countKind(kind) >= 1) return null;
     if (lane === undefined) {
       lane = pickLane();
     }
     if (lane >= lanes.length) return null;
     if (x === undefined) {
-      x = findFreeX(kind, lane);
-      if (x === null) {
-        for (var l = 0; l < lanes.length; l++) {
-          if (l === lane) continue;
-          x = findFreeX(kind, l);
-          if (x !== null) { lane = l; break; }
+      if (side) {
+        var zb = enemyZone(kind, lane, side);
+        x = rand(zb.lo, zb.hi);
+      } else {
+        x = findFreeX(kind, lane);
+        if (x === null) {
+          for (var l = 0; l < lanes.length; l++) {
+            if (l === lane) continue;
+            x = findFreeX(kind, l);
+            if (x !== null) { lane = l; break; }
+          }
         }
+        if (x === null) return null;
       }
-      if (x === null) return null;
     }
     var info = specialInfo(kind);
     var baseSpeed = kind === 'normal' ? rand(120, 175) : (info ? info.speed : 160);
     var e = {
       kind: kind, lane: lane, x: x, y: lanes[lane],
-      dir: Math.random() < 0.5 ? -1 : 1, speed: baseSpeed, wob: rand(0, TAU), age: 0
+      side: side || 0, dir: Math.random() < 0.5 ? -1 : 1, speed: baseSpeed, wob: rand(0, TAU), age: 0
     };
     enemies.push(e);
     return e;
@@ -842,7 +860,7 @@
 
   function spawnBanana() {
     if (bananas.length >= R.bananaCount) return;
-    var lane = Math.floor(rand(0, 3));
+    var lane = Math.floor(rand(0, lanes.length));
     bananas.push({
       lane: lane, x: rand(laneMinX() + 50, laneMaxX() - 50),
       y: lanes[lane], dir: Math.random() < 0.5 ? -1 : 1,
@@ -854,16 +872,15 @@
     enemies.length = 0;
     bananas.length = 0;
     pendingSpecials.length = 0;
-    var laneLists = [[], [], []];
-    for (var s = 0; s < SPECIAL_ORDER.length; s++) laneLists[s % 3].push(SPECIAL_ORDER[s]);
-    for (var l = 0; l < 3; l++) {
+    var laneLists = [];
+    for (var z = 0; z < lanes.length; z++) laneLists.push([]);
+    for (var s = 0; s < SPECIAL_ORDER.length; s++) laneLists[s % lanes.length].push(SPECIAL_ORDER[s]);
+    for (var l = 0; l < lanes.length; l++) {
       var kinds = laneLists[l];
       for (var q = 0; q < kinds.length; q++) {
-        var hw = enemyHalfW(kinds[q], l);
-        var lo = laneMinX() + hw;
-        var hi = laneMaxX() - hw;
-        var x = kinds.length > 1 ? lo + (hi - lo) * q / (kinds.length - 1) : (lo + hi) / 2;
-        spawnMonkey(kinds[q], l, x);
+        // 10 characters / 5 rows = one left half and one right half.
+        var side = q === 0 ? -1 : 1;
+        spawnMonkey(kinds[q], l, undefined, side);
       }
     }
     for (var i = 0; i < R.normalCount; i++) spawnMonkey('normal');
@@ -875,7 +892,7 @@
       pendingSpecials[i].t -= dt;
       if (pendingSpecials[i].t <= 0) {
         var item = pendingSpecials.splice(i, 1)[0];
-        if (!spawnMonkey(item.kind, item.lane)) pendingSpecials.push({ kind: item.kind, lane: item.lane, t: 0.4 });
+        if (!spawnMonkey(item.kind, item.lane, undefined, item.side)) pendingSpecials.push({ kind: item.kind, lane: item.lane, side: item.side, t: 0.4 });
       }
     }
     bananaDelay -= dt;
@@ -892,35 +909,9 @@
       e.wob += dt;
       var tempo = 0.55 + 0.65 * (0.5 + 0.5 * Math.sin(e.age * 1.1 + e.wob));
       e.x += e.dir * e.speed * tempo * dt;
-    }
-    resolveEnemyCollisions();
-  }
-
-  function resolveEnemyCollisions() {
-    for (var pass = 0; pass < 4; pass++) {
-      for (var l = 0; l < lanes.length; l++) {
-        var laneEnemies = [];
-        for (var i = 0; i < enemies.length; i++) if (enemies[i].lane === l) laneEnemies.push(enemies[i]);
-        laneEnemies.sort(function (a, b) { return a.x - b.x; });
-        for (i = 0; i < laneEnemies.length - 1; i++) {
-          var a = laneEnemies[i], b = laneEnemies[i + 1];
-          var minD = enemyHalfW(a.kind, l) + enemyHalfW(b.kind, l) + 8 * ui;
-          var gap = b.x - a.x;
-          if (gap < minD) {
-            var push = (minD - gap) / 2;
-            a.x -= push; b.x += push;
-            if (a.dir > 0 && b.dir < 0) { a.dir = -1; b.dir = 1; }
-            else if (a.dir > 0) a.dir = -1;
-            else if (b.dir < 0) b.dir = 1;
-          }
-        }
-        for (i = 0; i < laneEnemies.length; i++) {
-          var e = laneEnemies[i];
-          var hw = enemyHalfW(e.kind, l);
-          if (e.x < laneMinX() + hw) { e.x = laneMinX() + hw; e.dir = 1; }
-          else if (e.x > laneMaxX() - hw) { e.x = laneMaxX() - hw; e.dir = -1; }
-        }
-      }
+      var zb = enemyZone(e.kind, e.lane, e.side);
+      if (e.x < zb.lo) { e.x = zb.lo; e.dir = 1; }
+      else if (e.x > zb.hi) { e.x = zb.hi; e.dir = -1; }
     }
   }
 
@@ -1121,14 +1112,14 @@
     addParticles(e.x, e.y, e.kind === 'normal' ? '#ffd66b' : (info ? info.particle : '#ffd66b'), 18);
 
     if (e.kind === 'normal') {
-      pendingSpecials.push({ kind: 'normal', lane: e.lane, t: Math.max(1.1, R.specialRespawn * 0.75) });
+      pendingSpecials.push({ kind: 'normal', lane: e.lane, side: e.side, t: Math.max(1.1, R.specialRespawn * 0.75) });
       sfx.catch(false);
       if (combo % 5 === 0) bark();
       return;
     }
 
     caught[e.kind] = true;
-    pendingSpecials.push({ kind: e.kind, lane: e.lane, t: R.specialRespawn });
+    pendingSpecials.push({ kind: e.kind, lane: e.lane, side: e.side, t: R.specialRespawn });
 
     // 卡面反应语音：青稚「神图有了」、33「妈妈们三宝来了」、司马光「叮咚鸡」直接跟着套中发生。
     // 白小纯「我来抱你」留给纯稚CP，伞兵「神了神了」留给3伞CP，33《会不会》留给3C彩蛋。
@@ -3254,7 +3245,7 @@
       hearts: ringsLeft,
       rings: ringsLeft,
       hero: { x: round(hero.x), y: round(hero.y) },
-      enemies: enemies.map(function (e) { return { x: round(e.x), y: round(e.y), kind: e.kind, lane: e.lane, dir: e.dir, speed: round(e.speed) }; }),
+      enemies: enemies.map(function (e) { return { x: round(e.x), y: round(e.y), kind: e.kind, lane: e.lane, side: e.side, dir: e.dir, speed: round(e.speed) }; }),
       pickups: bananas.map(function (b) {
         return { x: round(b.x), y: round(b.y + Math.sin(b.age * 3 + b.wob) * 8), kind: 'banana' };
       }),
@@ -3288,8 +3279,8 @@
   function predictX(e, t) {
     if (e.kind !== undefined && e.lane !== undefined) {
       var pX = e.x, pDir = e.dir, pAge = e.age, pWob = e.wob;
-      var pHw = enemyHalfW(e.kind, e.lane);
-      var pLo = laneMinX() + pHw, pHi = laneMaxX() - pHw;
+      var pZone = enemyZone(e.kind, e.lane, e.side);
+      var pLo = pZone.lo, pHi = pZone.hi;
       var pSteps = Math.max(6, Math.ceil(t * 30));
       var pDt = t / pSteps;
       for (var ps = 0; ps < pSteps; ps++) {
