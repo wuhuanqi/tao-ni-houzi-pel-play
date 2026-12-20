@@ -796,15 +796,19 @@
     return baseKind * depthScale(lanes[lane]) * (kind === 'normal' ? 1 : 1.32) * 0.5;
   }
 
-  // Five rows, two half-lane pitches each. A left/right pair owns disjoint
-  // halves, so they can glide the full time without ever jittering against
-  // each other (the first fixed-grid try only let them twitch in place).
+  // Used only to spread a left/right pair's starting positions. The half-lane
+  // is not a wall: targets may cross freely during play.
   function enemyZone(kind, lane, side) {
     var hw = enemyHalfW(kind, lane);
     var cx = (laneMinX() + laneMaxX()) / 2;
     var gap = 12 * ui;
     if (side < 0) return { lo: laneMinX() + hw, hi: cx - hw - gap * 0.5 };
     if (side > 0) return { lo: cx + hw + gap * 0.5, hi: laneMaxX() - hw };
+    return { lo: laneMinX() + hw, hi: laneMaxX() - hw };
+  }
+
+  function enemyLaneBounds(kind, lane) {
+    var hw = enemyHalfW(kind, lane);
     return { lo: laneMinX() + hw, hi: laneMaxX() - hw };
   }
 
@@ -892,7 +896,7 @@
       pendingSpecials[i].t -= dt;
       if (pendingSpecials[i].t <= 0) {
         var item = pendingSpecials.splice(i, 1)[0];
-        if (!spawnMonkey(item.kind, item.lane, undefined, item.side)) pendingSpecials.push({ kind: item.kind, lane: item.lane, side: item.side, t: 0.4 });
+        if (!spawnMonkey(item.kind, item.lane)) pendingSpecials.push({ kind: item.kind, lane: item.lane, t: 0.4 });
       }
     }
     bananaDelay -= dt;
@@ -909,7 +913,7 @@
       e.wob += dt;
       var tempo = 0.55 + 0.65 * (0.5 + 0.5 * Math.sin(e.age * 1.1 + e.wob));
       e.x += e.dir * e.speed * tempo * dt;
-      var zb = enemyZone(e.kind, e.lane, e.side);
+      var zb = enemyLaneBounds(e.kind, e.lane);
       if (e.x < zb.lo) { e.x = zb.lo; e.dir = 1; }
       else if (e.x > zb.hi) { e.x = zb.hi; e.dir = -1; }
     }
@@ -1882,15 +1886,27 @@
     if (e.kind === 'simaguang') bob = Math.sin(e.age * 8 + e.wob) * 4;
     else if (e.kind === 'svan') bob = Math.sin(e.age * 4 + e.wob) * 5;
     else if (e.kind === 'sanbing') bob = Math.sin(e.age * 3 + e.wob) * 6;
+    // Crossing is allowed now. While two dolls pass through each other,
+    // fade both smoothly instead of stopping them or stacking them opaque.
+    var ghost = 1;
+    for (var g = 0; g < enemies.length; g++) {
+      var o = enemies[g];
+      if (o === e || o.lane !== e.lane) continue;
+      var overlap = enemyHalfW(e.kind, e.lane) + enemyHalfW(o.kind, o.lane) - Math.abs(o.x - e.x);
+      if (overlap > 0) ghost = Math.min(ghost, 0.52 + 0.48 * Math.max(0, 1 - overlap / (enemyHalfW(e.kind, e.lane) * 2)));
+    }
+    if (ghost < 0.999) { ctx.save(); ctx.globalAlpha *= ghost; }
     if (e.kind !== 'normal') {
       var sp = specialInfo(e.kind);
       var py = e.y + bob - size * 0.10;
       drawPlush(e.kind, e.x, py, size * 1.32, 1);
       if (sp) drawCardName(sp.label, e.x, py - size * 0.82, size * 1.12, sp.color, 1);
+      if (ghost < 0.999) ctx.restore();
       return;
     }
     drawSprite(key, e.x, e.y + bob, size, e.dir < 0, 1);
     drawCardName('小猴子', e.x, e.y + bob - size * 0.82, size * 1.12, '#c88745', 1);
+    if (ghost < 0.999) ctx.restore();
   }
 
   function drawHero() {
@@ -3279,7 +3295,7 @@
   function predictX(e, t) {
     if (e.kind !== undefined && e.lane !== undefined) {
       var pX = e.x, pDir = e.dir, pAge = e.age, pWob = e.wob;
-      var pZone = enemyZone(e.kind, e.lane, e.side);
+      var pZone = enemyLaneBounds(e.kind, e.lane);
       var pLo = pZone.lo, pHi = pZone.hi;
       var pSteps = Math.max(6, Math.ceil(t * 30));
       var pDt = t / pSteps;
